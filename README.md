@@ -31,7 +31,7 @@ After that, Maestro checks for new versions every time it opens. When there is o
 - **One shared project:** Claude Code, Codex and the other agents work directly in the folder you choose. A `MAESTRO.md` file in that folder is their shared memory.
 - **Team mode** for big projects, a **live preview** of pages the models build, **attachments and links**, **skills** and **connectors**.
 - **Control it from your Mac, iPad or phone:** leave Maestro running on a strong PC and use the full app from another device, at home or from anywhere (through Tailscale).
-- **Sign in with GitHub or Google:** open your repositories, back up your settings to your own Google Drive, and see your Google Tasks.
+- **Sign in with GitHub or Google:** open your repositories and back up your settings to your own Google Drive.
 - **Arabic or English** interface, themes and animated backgrounds.
 
 ## Getting started
