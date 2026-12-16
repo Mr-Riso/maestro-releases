@@ -1,0 +1,163 @@
+name: Build Maestro
+
+# Builds Maestro's installers here, in this public repository, where GitHub Actions minutes are free.
+# The code stays private in Mr-Riso/maestro: this workflow reads it with a read-only token
+# (the MAESTRO_SOURCE_TOKEN secret) and publishes only the finished, signed installers as a release here,
+# which is where the app looks for updates.
+#
+# Started only by hand (Actions → Build Maestro → Run workflow) by someone with write access.
+# There is deliberately no pull_request trigger: pull requests from forks must never get these secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit of Mr-Riso/maestro to build"
+        default: main
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-maestro
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Apple Silicon runners are often full, so the Mac build runs on an Intel runner
+          # and cross-compiles for Apple Silicon (M1–M4).
+          - platform: macos-15-intel
+            args: --target aarch64-apple-darwin
+          - platform: windows-latest
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Check the source token
+        shell: bash
+        env:
+          T: ${{ secrets.MAESTRO_SOURCE_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then
+            echo "::error::Add the MAESTRO_SOURCE_TOKEN secret (a read-only token for Mr-Riso/maestro) in Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      # The private code, read with the read-only token; the token is not kept in the checkout.
+      - uses: actions/checkout@v5
+        with:
+          repository: Mr-Riso/maestro
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.MAESTRO_SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Signed updates (0.21+): the app refuses an installer without a matching signature,
+      # so stop early if the key is missing instead of publishing installers nobody can update to.
+      - name: Check signing key
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Add the TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          if grep -q __MAESTRO_UPDATE_PUBKEY__ src-tauri/src/update_sig.rs; then
+            echo "::error::Put the public key in src-tauri/src/update_sig.rs"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm install
+
+      # Maestro's Google sign-in client (a desktop client; Google treats its secret as public,
+      # PKCE protects the sign-in). Without the secrets the build works, with Google sign-in off.
+      - name: Add the Google sign-in client
+        shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            node -e 'const e=process.env;require("fs").writeFileSync("src/core/google-client.js",`export const GOOGLE_CLIENT_ID = ${JSON.stringify(e.GOOGLE_CLIENT_ID.trim())};\nexport const GOOGLE_CLIENT_SECRET = ${JSON.stringify(e.GOOGLE_CLIENT_SECRET.trim())};\n`)'
+            echo "Google sign-in is on in this build"
+          else
+            echo "::warning::No GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET secrets: Google sign-in is off in this build"
+          fi
+
+      # Sign a small test file with the secrets and check it against the key in the app,
+      # so a wrong password or key stops the run here, before anything is published.
+      - name: Test signing
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          echo "maestro signing test" > "$RUNNER_TEMP/signing-test.txt"
+          npx tauri signer sign "$RUNNER_TEMP/signing-test.txt" </dev/null
+          node scripts/check-signing.mjs "$RUNNER_TEMP/signing-test.txt"
+
+      - name: Run tests
+        run: npm test
+
+      - name: Generate app icons
+        run: npx tauri icon src-tauri/app-icon.png
+
+      # The release is made here, in this public repository (the app's update source).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Maestro v__VERSION__"
+          releaseBody: "Mac: the .dmg file · Windows: the -setup.exe file | الماك: ملف .dmg · الويندوز: ملف setup.exe-"
+          releaseDraft: false
+          args: ${{ matrix.args }}
+
+      # Sign each installer and publish <installer>.sig next to it in the same release.
+      - name: Sign installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          found=0
+          while IFS= read -r f; do
+            npx tauri signer sign "$f" </dev/null
+            gh release upload "v$VERSION" "$f.sig" --clobber --repo "$GITHUB_REPOSITORY" </dev/null
+            found=1
+          done < <(find src-tauri/target -path '*/release/bundle/*' -type f \( -name "*_${VERSION}_*.dmg" -o -name "*_${VERSION}_*-setup.exe" -o -name "*_${VERSION}_*.msi" \))
+          if [ "$found" != 1 ]; then echo "::error::No installers found to sign"; exit 1; fi
+
+      # The download page's description, in English and Arabic, without the build-from-source part.
+      - name: Update the download page text
+        if: runner.os == 'macOS'
+        shell: bash
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          for f in README.md README.ar.md; do
+            body=$(sed '/<!-- source-only -->/,$d' "$f" | base64 | tr -d '\n')
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/$f" --jq .sha 2>/dev/null || true)
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$f" -f message="$f for v$VERSION" -f content="$body" ${sha:+-f sha="$sha"} >/dev/null \
+              || echo "::warning::Couldn't update $f"
+          done
