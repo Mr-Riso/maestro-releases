@@ -29,7 +29,9 @@ After that, Maestro checks for new versions every time it opens. When there is o
 - **Let Maestro choose:** it sorts each request (coding, writing, analysis, research, chat, private data) and sends it to the best model for it. Free models go first for everyday chat, so your subscriptions are kept for the work that matters.
 - **Never get stuck:** when a model runs out of credit or fails, Maestro carries on with the next one, on the same files, from the same point.
 - **One shared project:** Claude Code, Codex and the other agents work directly in the folder you choose. A `MAESTRO.md` file in that folder is their shared memory.
-- **Team mode** for big projects, a **live preview** of pages the models build, **attachments and links**, **skills** and **connectors**.
+- **Team mode** for big projects: when the plan splits into parts, several builders work at the same time, each in its own copy of the project, and Maestro puts the parts together.
+- **Compare models:** send one question to three models from different companies and read their answers side by side, then continue with the one you like.
+- A **live preview** of pages the models build, **attachments and links**, **skills** and **connectors**.
 - **Control it from your Mac, iPad or phone:** leave Maestro running on a strong PC and use the full app from another device, at home or from anywhere (through Tailscale).
 - **Sign in with GitHub or Google:** open your repositories and back up your settings to your own Google Drive.
 - **Arabic or English** interface, themes and animated backgrounds.
