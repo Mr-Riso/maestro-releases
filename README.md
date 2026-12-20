@@ -34,7 +34,7 @@ After that, Maestro checks for new versions every time it opens. When there is o
 - A **live preview** of pages the models build, **attachments and links**, **skills** and **connectors**.
 - **Control it from your Mac, iPad or phone:** leave Maestro running on a strong PC and use the full app from another device, at home or from anywhere (through Tailscale).
 - **Sign in with GitHub or Google:** open your repositories and back up your settings to your own Google Drive.
-- **Arabic or English** interface, themes and animated backgrounds.
+- **Arabic or English** interface, themes and animated backgrounds, including Maestro's studio: Maestro works at his laptop, and conducts the team while one person per model works next to him.
 
 ## Getting started
 
