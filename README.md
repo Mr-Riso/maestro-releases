@@ -30,6 +30,10 @@ After that, Maestro checks for new versions every time it opens. When there is o
 - **Never get stuck:** when a model runs out of credit or fails, Maestro carries on with the next one, on the same files, from the same point.
 - **One shared project:** Claude Code, Codex and the other agents work directly in the folder you choose. A `MAESTRO.md` file in that folder is their shared memory.
 - **Team mode** for big projects: when the plan splits into parts, several builders work at the same time, each in its own copy of the project, and Maestro puts the parts together.
+- **Search everything (⌘K or Ctrl+K):** all your chats, commands, models and settings from one box.
+- **Ask from any program:** a shortcut (⌘⇧Space or Ctrl+Shift+Space) opens a small box over whatever you are doing.
+- **Edit any message, or ask for another answer:** the old version is kept and you can switch between them.
+- **Ready prompts:** type `/` for tools, prompts and skills, and `@` to pick who answers.
 - **Compare models:** send one question to three models from different companies and read their answers side by side, then continue with the one you like.
 - A **live preview** of pages the models build, **attachments and links**, **skills** and **connectors**.
 - **Control it from your Mac, iPad or phone:** leave Maestro running on a strong PC and use the full app from another device, at home or from anywhere (through Tailscale).
